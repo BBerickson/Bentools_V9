@@ -3151,6 +3151,129 @@ GGplotC <-
     return(suppressMessages(gp))
   }
 
+# P(W > q) for the limiting Cramer-von Mises distribution (Anderson & Darling 1952)
+CvMLimitP <- function(q) {
+  if (!is.finite(q) || q <= 0) return(1)
+  j <- 0:max(100, ceiling(sqrt(640 * q) / 4) + 5)
+  z <- (4 * j + 1)^2 / (16 * q)
+  # exp(-z) * besselK(z, 1/4), computed from the scaled form to avoid underflow
+  terms <- exp(lgamma(j + 0.5) - lgamma(0.5) - lgamma(j + 1)) *
+    sqrt(4 * j + 1) * exp(-2 * z) * besselK(z, 1 / 4, expon.scaled = TRUE)
+  min(1, max(0, 1 - sum(terms, na.rm = TRUE) / (pi * sqrt(q))))
+}
+
+# Two-sample Cramer-von Mises test, compares the whole CDF (genome-wide shift)
+# T = N*M/(N+M)^2 * sum over pooled values of (F_x - F_y)^2 (Anderson 1962)
+CvMTwoSample <- function(x, y) {
+  x <- x[is.finite(x)]
+  y <- y[is.finite(y)]
+  n <- length(x)
+  m <- length(y)
+  if (n < 2 || m < 2) {
+    return(list(statistic = NA_real_, p.value = NA_real_))
+  }
+  z <- c(x, y)
+  stat <- n * m / (n + m)^2 * sum((ecdf(x)(z) - ecdf(y)(z))^2)
+  list(statistic = stat, p.value = CvMLimitP(stat))
+}
+
+# p-value label, same style as the CDF header
+FormatPvalue <- function(p) {
+  if (is.na(p)) {
+    "NA"
+  } else if (p < 2.2e-16) {
+    "< 2.2e-16"
+  } else {
+    format(p, digits = 3, scientific = TRUE)
+  }
+}
+
+# Wilcoxon test and median change of Log2 PI/EI between two sets of the CDF table.
+# Paired (signed rank) when both sets hold the same genes, otherwise rank sum.
+# Change is set2 - set1 on the log2 scale.
+PIScatterStats <- function(df, set1, set2) {
+  a <- dplyr::filter(df, set == set1)
+  b <- dplyr::filter(df, set == set2)
+  paired <- anyDuplicated(a$gene) == 0 && anyDuplicated(b$gene) == 0 &&
+    setequal(a$gene, b$gene)
+  if (paired) {
+    m <- inner_join(
+      dplyr::transmute(a, gene, v1 = value),
+      dplyr::transmute(b, gene, v2 = value),
+      by = "gene"
+    )
+    p <- tryCatch(
+      suppressWarnings(wilcox.test(m$v2, m$v1, paired = TRUE, exact = FALSE)$p.value),
+      error = function(e) NA_real_
+    )
+    change <- median(m$v2 - m$v1, na.rm = TRUE)
+  } else {
+    p <- tryCatch(
+      suppressWarnings(wilcox.test(b$value, a$value, exact = FALSE)$p.value),
+      error = function(e) NA_real_
+    )
+    change <- median(b$value, na.rm = TRUE) - median(a$value, na.rm = TRUE)
+  }
+  list(p.value = p, change = change, paired = paired)
+}
+
+# CDF dot plot, Log2 PI/EI per gene with a sample legend and, when
+# `medians` (columns set, med) is given, a second legend with the median values
+GGscatterPI <-
+  function(df2,
+           plot_options,
+           plot_range,
+           title = NULL,
+           subtitle = NULL,
+           medians = NULL) {
+    use_col <- plot_options$mycol
+    names(use_col) <- plot_options$set
+    legend_space <- max(1, (lengths(strsplit(plot_options$set, "\n"))))
+    legend_theme <- theme(
+      legend.position = "right",
+      legend.title = element_blank(),
+      legend.key = element_rect(color = 'white'),
+      legend.key.height = unit(legend_space, "line"),
+      legend.text = element_text(size = 10)
+    )
+    gp <- ggscatter(df2 %>% arrange(value), y = "value", x = "gene", color = "set",
+                    alpha = .8,
+                    title = title, subtitle = subtitle,
+                    ylim = plot_range) +
+      scale_color_manual(values = use_col, breaks = plot_options$set) +
+      rremove("x.text") + legend_theme
+    if (is.null(medians)) {
+      return(gp)
+    }
+    medians <- medians[match(plot_options$set, medians$set), ]
+    medians <- medians[!is.na(medians$set), ]
+    medians$set <- factor(medians$set, levels = plot_options$set)
+    # black underlay and thick dashed colored line so the median stands out
+    gp <- gp +
+      geom_hline(data = medians, aes(yintercept = med),
+                 color = "black", linewidth = 2.1) +
+      geom_hline(data = medians, aes(yintercept = med, color = set),
+                 linetype = "dashed", linewidth = 1.5, show.legend = FALSE)
+    # second legend: median values color coded to the samples
+    med_key <- ggplot() +
+      geom_hline(data = medians, aes(yintercept = med, color = set),
+                 linetype = "dashed", linewidth = 1.6) +
+      scale_color_manual(name = "Median log2",
+                         values = use_col,
+                         breaks = medians$set,
+                         labels = sprintf("%.2f", medians$med)) +
+      theme_bw() + legend_theme +
+      theme(legend.title = element_text(size = 11, face = "bold"),
+            legend.key.height = unit(1.5, "line"),
+            legend.text = element_text(size = 12, face = "bold"))
+    leg_samples <- cowplot::get_legend(gp)
+    leg_median <- cowplot::get_legend(med_key)
+    cowplot::plot_grid(
+      gp + theme(legend.position = "none"),
+      cowplot::plot_grid(leg_samples, leg_median, ncol = 1, align = "v"),
+      nrow = 1, rel_widths = c(4, 1.3))
+  }
+
 # AUC using the trapezoidal rule
 AUC <- function(y){
   n <- length(y)

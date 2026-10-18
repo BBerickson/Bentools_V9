@@ -4151,27 +4151,38 @@ server <- function(input, output, session) {
                      dplyr::mutate(set=set.y) %>% select(-set.x,-set.y)
                    
                    use_header <- pull(distinct(df_options, myheader))
+                   scatter_title <- NULL
+                   scatter_subtitle <- NULL
+                   scatter_median <- NULL
                    if (n_groups(group_by(df_options, set)) == 2 &
                        n_distinct(df$gene, na.rm = T) > 1) {
                      tt_name <- pull(distinct(df_options, set))
-                     tt <-
-                       suppressWarnings(ks.test(pull(dplyr::filter(
-                         df, set == tt_name[1]
-                       ), value),
-                       pull(dplyr::filter(
-                         df, set == tt_name[2]
-                       ), value)))
-                     if (tt[[2]] == 0) {
-                       use_header <- paste(use_header, "  p-value < 2.2e-16 ")
-                     } else {
-                       use_header <-
-                         paste(use_header, paste("  p-value = ", format(tt[[2]], scientific = TRUE)))
-                     }
+                     # CDF: Cramer-von Mises, tests the genome-wide shift of the whole distribution
+                     tt <- CvMTwoSample(
+                       pull(dplyr::filter(df, set == tt_name[1]), value),
+                       pull(dplyr::filter(df, set == tt_name[2]), value))
+                     # scatter: Wilcoxon test and median change
+                     ws <- PIScatterStats(df, tt_name[1], tt_name[2])
+                     use_header <- paste0(use_header, "\nCramer-von Mises p-value ",
+                                          ifelse(is.na(tt$p.value) || tt$p.value >= 2.2e-16, "= ", ""),
+                                          FormatPvalue(tt$p.value),
+                                          "\nmedian log2 change = ", signif(ws$change, 3),
+                                          " (second vs first sample)")
+                     scatter_title <- paste0(
+                       ifelse(ws$paired, "Wilcoxon signed-rank", "Wilcoxon rank-sum"),
+                       " p-value ", ifelse(is.na(ws$p.value) || ws$p.value >= 2.2e-16, "= ", ""),
+                       FormatPvalue(ws$p.value))
+                     scatter_subtitle <- paste0(
+                       "median log2 change = ", signif(ws$change, 3),
+                       " (second vs first sample in legend)")
+                     scatter_median <- df %>%
+                       dplyr::filter(set %in% tt_name) %>%
+                       group_by(set) %>%
+                       summarise(med = median(value, na.rm = TRUE), .groups = "drop")
                    }
-                   mycdfss <- ggscatter(df %>% arrange(value), y = "value",x="gene",color = "plot_legend",
-                             alpha=.8, palette = df_options$mycol,
-                             ylim = as.numeric(c(input$numericcdfmin, input$numericcdfmax))) + 
-                     rremove("x.text") + rremove("legend")
+                   mycdfss <- GGscatterPI(df, df_options,
+                                          as.numeric(c(input$numericcdfmin, input$numericcdfmax)),
+                                          scatter_title, scatter_subtitle, scatter_median)
                    print(mycdfss)
                    mycdf <- GGplotC(df, df_options, use_header,as.numeric(c(input$numericcdfmin, input$numericcdfmax)))
                    output$plotcdf <- renderPlot({
