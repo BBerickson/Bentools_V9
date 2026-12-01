@@ -1064,6 +1064,40 @@ try_t_test <- function(db,my_set,my_math ="none",my_test="t.test",padjust="fdr",
   db_out
 }
 
+# overall p.value for the bins that are plotted (within xBinRange)
+# collapses each gene to its mean score across the plotted bins, then runs one
+# test per comparison with the same test settings used for the per-bin t.test.
+# returns the raw (not -log) p.value; NULL if nothing can be tested
+ApplyOverallTtest <-
+  function(list_data,
+           switchttest,
+           xBinRange,
+           switchttesttype,
+           padjust,
+           my_alt,
+           my_exact,
+           my_paired,
+           group = FALSE) {
+    if(switchttest == "none" | is_empty(list_data)){
+      return(NULL)
+    }
+    list_data <- list_data %>%
+      dplyr::filter(between(as.numeric(bin), xBinRange[1], xBinRange[2])) %>%
+      dplyr::group_by(across(-c(bin, score))) %>%
+      dplyr::summarise(score = mean(score, na.rm = TRUE), .groups = "drop") %>%
+      dplyr::mutate(bin = 1)
+    if(nrow(list_data) == 0){
+      return(NULL)
+    }
+    # a single "bin" is left, so use_tmath = "none" keeps the raw p.value
+    out <- ApplyTtest(list_data, switchttest, "none", switchttesttype, padjust,
+                      my_alt, my_exact, my_paired, group)
+    if(is_empty(out)){
+      return(NULL)
+    }
+    dplyr::select(out, set, p.value)
+  }
+
 # gather relevant plot option data
 MakePlotOptionttest <- function(list_data, Y_Axis_TT,my_ttest_log,hlineTT,pajust,ttype) {
   if(is_empty(list_data)){
@@ -1233,6 +1267,19 @@ GGplotLineDot <-
       use_line_tt <- plot_ttest$options_main_tt$myline
       names(use_col_tt) <- plot_ttest$options_main_tt$set
       names(use_line_tt) <- plot_ttest$options_main_tt$set
+      # legend labels: append the overall p.value of the plotted bins to each entry
+      tt_labels <- setNames(names(use_col_tt), names(use_col_tt))
+      if(!is_empty(plot_ttest$overall)){
+        overall_p <- setNames(plot_ttest$overall$p.value, plot_ttest$overall$set)
+        has_p <- names(tt_labels) %in% names(overall_p)
+        # try_t_test labels can end in a newline, drop it so there is no blank line
+        tt_labels[has_p] <- paste0(
+          sub("\\s+$", "", names(tt_labels)[has_p]), "\noverall p = ",
+          ifelse(overall_p[names(tt_labels)[has_p]] < 0.001,
+                 formatC(overall_p[names(tt_labels)[has_p]], format = "e", digits = 2),
+                 formatC(overall_p[names(tt_labels)[has_p]], format = "f", digits = 3)))
+      }
+      legend_space_tt <- lengths(strsplit(tt_labels, "\n")) / 1.1
       gp2 <- ggplot(LIST_DATA$ttest, aes(y=p.value,x=bin,
                                          color=set,
                                          linetype = set)) + 
@@ -1244,8 +1291,8 @@ GGplotLineDot <-
           color = line_list$myline$use_virtical_line_color
         ) +
         geom_line(linewidth = line_list$mysize[2],alpha=line_list$mysize[6]) +
-        scale_color_manual(values = use_col_tt) +
-        scale_linetype_manual(values = use_line_tt)+
+        scale_color_manual(values = use_col_tt, labels = tt_labels) +
+        scale_linetype_manual(values = use_line_tt, labels = tt_labels)+
         geom_hline(yintercept = plot_ttest$hlineTT,color="blue") + 
         theme_bw() +
         xlab(paste(paste0(Sys.Date(),"\n"), paste(unique(
@@ -1270,7 +1317,7 @@ GGplotLineDot <-
         theme(
           legend.title = element_blank(),
           legend.key = element_rect(linewidth = line_list$mysize[5] / 2, color = 'white'),
-          legend.key.height = unit(legend_space/1.2, "line"),
+          legend.key.height = unit(legend_space_tt/1.2, "line"),
           legend.text = element_text(size = line_list$mysize[5]/1.2, face = 'bold')
         ) +
         coord_cartesian(xlim = xBinRange, ylim = plot_ttest$ylimTT)

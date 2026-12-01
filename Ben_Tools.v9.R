@@ -356,7 +356,7 @@ server <- function(input, output, session) {
                       sub = if_else(gene_list == "Complete",
                                     paste0("Complete: sep > ",sep_bins,", length > ", gene_length),
                                     sub)
-                                    )
+        )
       # saves data in list of lists
       LIST_DATA$gene_file[["Complete"]]$full <<- distinct(LD)
     }
@@ -726,14 +726,14 @@ server <- function(input, output, session) {
   # reactive Violin, sets Y axis min max ----
   observeEvent(c(reactive_values$Y_Axis_numbersViolin, input$numericYRangeLowViolin, input$numericYRangeHighViolin),
                ignoreInit = T, ignoreNULL = T, {
-    # print("violin min max set")
-    if(LIST_DATA$STATE[2] ==1 ){
-      reactive_values$Y_Axis_numbers_set_Violin <- c(reactive_values$Y_Axis_numbersViolin, 
-                                                     input$VmergeBin, input$VplotType,
-                                                   input$numericYRangeLowViolin, input$numericYRangeHighViolin,
-                                                   input$checkboxlog2Violin)
-    }
-  })
+                 # print("violin min max set")
+                 if(LIST_DATA$STATE[2] ==1 ){
+                   reactive_values$Y_Axis_numbers_set_Violin <- c(reactive_values$Y_Axis_numbersViolin, 
+                                                                  input$VmergeBin, input$VplotType,
+                                                                  input$numericYRangeLowViolin, input$numericYRangeHighViolin,
+                                                                  input$checkboxlog2Violin)
+                 }
+               })
   
   # keep violin merge bin in check
   observeEvent(input$VmergeBin, ignoreInit = T, ignoreNULL = T, {
@@ -753,53 +753,53 @@ server <- function(input, output, session) {
   
   observeEvent(reactive_values$Y_Axis_numbers_set_Violin,
                ignoreInit = T, ignoreNULL = T, {
-    # print("updates plot")
-    withProgress(message = 'Calculation in progress',
-                 detail = 'This may take a while...',
-                 value = 0,
-                 {
-      Y_Axis_Label <- YAxisLabel(input$myMath,
-                                 input$VmergeBin,
-                                 NA,
-                                 FALSE,
-                                 input$checkboxlog2Violin,
-                                 ViolinPlot = TRUE)
-      
-      sliderplotBinRange <- floor(reactive_values$slider_breaks$mybrakes[
-        reactive_values$slider_breaks$mylabels %in% input$sliderplotBinRange])
-      if(length(sliderplotBinRange) < 2){
-        sliderplotBinRange <- floor(reactive_values$slider_breaks$mybrakes[
-          reactive_values$slider_breaks$mylabels %in% reactive_values$slider_breaks$myselect])
-      } else {
-        sliderplotBinRange <- range(sliderplotBinRange,na.rm = T)
-      }
-      
-      list_data_frame <- Active_list_data(LIST_DATA,input$mygroup, input$checkboxfull, 
-                                          input$selectlegendnewline, input$selectlegendnewlinespace) %>% 
-        dplyr::mutate(set = plot_legend)
-      
-      Y_Axis_numbersViolin <-
-        c(input$numericYRangeLowViolin,input$numericYRangeHighViolin)
-      
-      LLset <- LinesLabelsSet(LIST_DATA$meta_data_plot$binning,
-                               LIST_DATA$meta_data_plot$landmarks,
-                               LIST_DATA$meta_data_plot$x_plot_range[2],
-                               slider = T)
-      
-      reactive_values$Plot_controler_Violin <-
-        GGplotBoxViolin(list_data_frame,
-                        sliderplotBinRange,
-                        reactive_values$Plot_Options,
-                        Y_Axis_numbersViolin,
-                        reactive_values$Lines_Labels_List,
-                        LLset,
-                        input$checkboxlog2Violin,
-                        Y_Axis_Label,
-                        bin_step = input$VmergeBin,  # Aggregate bins to reduce clutter
-                        plot_type = input$VplotType) 
-                 })
-    
-  })
+                 # print("updates plot")
+                 withProgress(message = 'Calculation in progress',
+                              detail = 'This may take a while...',
+                              value = 0,
+                              {
+                                Y_Axis_Label <- YAxisLabel(input$myMath,
+                                                           input$VmergeBin,
+                                                           NA,
+                                                           FALSE,
+                                                           input$checkboxlog2Violin,
+                                                           ViolinPlot = TRUE)
+                                
+                                sliderplotBinRange <- floor(reactive_values$slider_breaks$mybrakes[
+                                  reactive_values$slider_breaks$mylabels %in% input$sliderplotBinRange])
+                                if(length(sliderplotBinRange) < 2){
+                                  sliderplotBinRange <- floor(reactive_values$slider_breaks$mybrakes[
+                                    reactive_values$slider_breaks$mylabels %in% reactive_values$slider_breaks$myselect])
+                                } else {
+                                  sliderplotBinRange <- range(sliderplotBinRange,na.rm = T)
+                                }
+                                
+                                list_data_frame <- Active_list_data(LIST_DATA,input$mygroup, input$checkboxfull, 
+                                                                    input$selectlegendnewline, input$selectlegendnewlinespace) %>% 
+                                  dplyr::mutate(set = plot_legend)
+                                
+                                Y_Axis_numbersViolin <-
+                                  c(input$numericYRangeLowViolin,input$numericYRangeHighViolin)
+                                
+                                LLset <- LinesLabelsSet(LIST_DATA$meta_data_plot$binning,
+                                                        LIST_DATA$meta_data_plot$landmarks,
+                                                        LIST_DATA$meta_data_plot$x_plot_range[2],
+                                                        slider = T)
+                                
+                                reactive_values$Plot_controler_Violin <-
+                                  GGplotBoxViolin(list_data_frame,
+                                                  sliderplotBinRange,
+                                                  reactive_values$Plot_Options,
+                                                  Y_Axis_numbersViolin,
+                                                  reactive_values$Lines_Labels_List,
+                                                  LLset,
+                                                  input$checkboxlog2Violin,
+                                                  Y_Axis_Label,
+                                                  bin_step = input$VmergeBin,  # Aggregate bins to reduce clutter
+                                                  plot_type = input$VplotType) 
+                              })
+                 
+               })
   
   # reactive Plot_Options, triggers plot ----
   observeEvent(reactive_values$Plot_Options, ignoreInit = T, ignoreNULL = T, {
@@ -823,6 +823,21 @@ server <- function(input, output, session) {
         reactive_values$slider_breaks$mylabels %in% reactive_values$slider_breaks$myselect])
     } else {
       sliderplotBinRange <- range(sliderplotBinRange,na.rm = T)
+    }
+    
+    # overall p.value for the plotted bins, printed on the p.value plot
+    if(!is.null(LIST_DATA$ttest) && input$switchttest != "none"){
+      Plot_Options_ttest$overall <- ApplyOverallTtest(
+        Active_list_data(LIST_DATA, input$mygroup, input$checkboxfull,
+                         input$selectlegendnewline, input$selectlegendnewlinespace),
+        input$switchttest,
+        sliderplotBinRange,
+        input$switchttesttype,
+        input$padjust,
+        input$selectttestalt,
+        input$selectttestexact,
+        input$selectttestpaired,
+        input$mygroup)
     }
     
     reactive_values$Plot_controler <-
@@ -4015,7 +4030,7 @@ server <- function(input, output, session) {
                        color="set",add = "boxplot", add.params = list(fill = "white"),xlab = "") + 
           theme(legend.position = 'none') +
           coord_cartesian(ylim = my_range)
-      
+        
       }
       print(gb)
       reactive_values$Plot_controler_ratio <- gb 
@@ -4240,7 +4255,7 @@ server <- function(input, output, session) {
     if(!str_detect(listname,"^filtered_")){
       listname <- paste0("filtered_",listname)
     } 
-   
+    
     if (length(input$showgenelist_rows_all) > 0 & 
         length(input$showgenelist_rows_all) != length(LIST_DATA$gene_file[[input$pickerDT]]$full$gene)) {
       
@@ -4250,7 +4265,7 @@ server <- function(input, output, session) {
         for(i in old_names){
           LIST_DATA$gene_file[[i]] <<- NULL
           LIST_DATA$meta_data <<- dplyr::filter(LIST_DATA$meta_data,
-                                               gene_list != i)
+                                                gene_list != i)
         }
       } 
       listname <- paste0(listname,"\nn = ",length(input$showgenelist_rows_all))
@@ -4258,10 +4273,10 @@ server <- function(input, output, session) {
       # record for info
       LIST_DATA$gene_file[[listname]]$full <<- genelist
       LIST_DATA$gene_file[[listname]]$info <<- tibble(loaded_info =
-                                                         paste(listname,
-                                                               Sys.Date()),
-                                                       save_name = gsub(" ", "_", paste(listname, Sys.Date(), sep = "_")),
-                                                       col_info = "gene"
+                                                        paste(listname,
+                                                              Sys.Date()),
+                                                      save_name = gsub(" ", "_", paste(listname, Sys.Date(), sep = "_")),
+                                                      col_info = "gene"
       )
       LIST_DATA$meta_data <<- 
         distinct(bind_rows(LIST_DATA$meta_data,
@@ -4550,7 +4565,7 @@ ui <- dashboardPage(
                   checkboxInput("mygroup",
                                 label = "Plot Group:",
                                 value = FALSE
-                                )
+                  )
                 ))
               ),
               
@@ -4617,22 +4632,22 @@ ui <- dashboardPage(
                 hr(),
                 
                 fluidRow(div(style = "margin-top: -10px; margin-bottom: -10px;",
-                  column(
-                    4,
-                    numericInput("numericYRangeLow", 
-                                 label = "Y min:", 
-                                 value = 0)
-                  ),
-                  column(
-                    4,
-                    numericInput("numericYRangeHigh", 
-                                 label = "Y max:", 
-                                 value = 0)
-                  )
+                             column(
+                               4,
+                               numericInput("numericYRangeLow", 
+                                            label = "Y min:", 
+                                            value = 0)
+                             ),
+                             column(
+                               4,
+                               numericInput("numericYRangeHigh", 
+                                            label = "Y max:", 
+                                            value = 0)
+                             )
                 )
                 ),
                 div(style = "margin-top: -10px; margin-bottom: -10px;",
-                hr(),
+                    hr(),
                 ),
                 h5("X-axis Range (Bins):"),
                 sliderTextInput(
@@ -4656,7 +4671,7 @@ ui <- dashboardPage(
                 br(),
                 
                 div(style = "margin-top: -10px;",
-                hr()
+                    hr()
                 ),
                 actionBttn(
                   inputId = "actionViolinPlot",
@@ -4672,17 +4687,17 @@ ui <- dashboardPage(
                   column(
                     4,
                     div(style = "margin-top: 20px;",
-                    awesomeCheckbox("checkboxlog2Violin", 
-                                    label = "Log2 transform",
-                                    value = TRUE)
-                  )),
+                        awesomeCheckbox("checkboxlog2Violin", 
+                                        label = "Log2 transform",
+                                        value = TRUE)
+                    )),
                   column(
                     4,
                     selectInput("VplotType",
                                 label = "plot type:",
                                 choices = c("violin", "boxplot", "both"),
                                 selected = "boxplot")
-                    ),
+                  ),
                   column(
                     4,
                     numericInput("VmergeBin", 
@@ -5172,7 +5187,7 @@ ui <- dashboardPage(
                      column(
                        6,
                        helpText("Tip: Use 1 sample and small number of bins")
-                       )),
+                     )),
             fluidRow(align="center",
                      actionButton("actionaveragetool", "filter list")
             )
