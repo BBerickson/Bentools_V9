@@ -416,7 +416,7 @@ LoadGeneFile <-
           bind_rows(gene_names,.) %>% distinct()
       }
       # tries to grep lists and find matches
-     
+      
       if (n_distinct(gene_names$gene, na.rm = T) == 0) {
         showModal(
           modalDialog(
@@ -780,7 +780,7 @@ SlidersSetsInfo <- function(slider_breaks, type){
     
   } else if(type == 543) {
     setsliders <- c(slider_breaks$mylabels[c(floor(num_bins*.19),
-                                           floor(num_bins*.24))],
+                                             floor(num_bins*.24))],
                     NA,NA) 
     
   } else if (type == 5) {
@@ -790,7 +790,7 @@ SlidersSetsInfo <- function(slider_breaks, type){
     
   } else if (type == 3) {
     setsliders <- c(slider_breaks$mylabels[c(1,floor(num_bins/3.2),
-                                           floor(num_bins/3.2)+1)],
+                                             floor(num_bins/3.2)+1)],
                     NA,NA)
   } else {
     setsliders <- c(slider_breaks$mylabels[c(1,num_bins)],
@@ -980,7 +980,7 @@ ApplyTtest <-
            group = FALSE,
            legend_brake=20,
            legend_brake_size=5
-           ) {
+  ) {
     # t.test comparing files in same gene list
     ttest <- NULL
     if(switchttest != "none"){
@@ -1081,10 +1081,17 @@ ApplyOverallTtest <-
     if(switchttest == "none" | is_empty(list_data)){
       return(NULL)
     }
+    # summarise() sorts the rows, but the comparison order (and so the legend label)
+    # follows the order sets first appear in the data. Keep the original row order
+    # so the labels match the per-bin t.test.
     list_data <- list_data %>%
+      dplyr::mutate(row_order = dplyr::row_number()) %>%
       dplyr::filter(between(as.numeric(bin), xBinRange[1], xBinRange[2])) %>%
-      dplyr::group_by(across(-c(bin, score))) %>%
-      dplyr::summarise(score = mean(score, na.rm = TRUE), .groups = "drop") %>%
+      dplyr::group_by(across(-c(bin, score, row_order))) %>%
+      dplyr::summarise(score = mean(score, na.rm = TRUE),
+                       row_order = min(row_order), .groups = "drop") %>%
+      dplyr::arrange(row_order) %>%
+      dplyr::select(-row_order) %>%
       dplyr::mutate(bin = 1)
     if(nrow(list_data) == 0){
       return(NULL)
@@ -1435,7 +1442,7 @@ GGplotBoxViolin <-
         
         # Get color
         bin_color <- "black"
-          
+        
         # Get start and end labels
         start_label <- original_labels[start_idx]
         end_label <- original_labels[end_idx]
@@ -1484,7 +1491,7 @@ GGplotBoxViolin <-
     } else {
       line_list$mybrakes <- line_list$mybrakes - 1
     }
-  
+    
     list_long_data_frame$set <- factor(list_long_data_frame$set, levels = plot_options$set)
     
     # Apply log2 transformation if requested
@@ -1555,7 +1562,7 @@ GGplotBoxViolin <-
                    linetype = line_list$myline$use_virtical_line_type[i],
                    color = line_list$myline$use_virtical_line_color[i])
     }
-
+    
     # Use in scale_x_discrete
     gp <- gp + 
       scale_x_discrete(
@@ -2244,10 +2251,10 @@ MakeGroupFile <-
                                                                   plot_legend = " ")))
       }
       
-     
+      
     }
     
-   return(list_data)
+    return(list_data)
     
   }
 # make a new normalized file by dividing one file by the other
@@ -2888,20 +2895,20 @@ CompareRatios <-
       
       # Calculate perform t-test for each gene
       suppressWarnings(outlist[[1]] <- combined_data %>% 
-        # Rowwise operation for calculating p-values
-        rowwise() %>%
-          mutate(p_value = tryCatch(
-            {
-              wilcox.test(
-                select(cur_data(), matches(ratiofile[1])) %>% unlist(),
-                select(cur_data(), matches(ratiofile[2])) %>% unlist()
-              )$p.value
-            },
-            error = function(e) 1  # Return 1 if an error occurs
-          )) %>% 
-          ungroup() %>%
-        mutate(adj_p_value = p.adjust(p_value, method = "BH")) %>% 
-        full_join(outlist[[1]],.,by="gene"))
+                         # Rowwise operation for calculating p-values
+                         rowwise() %>%
+                         mutate(p_value = tryCatch(
+                           {
+                             wilcox.test(
+                               select(cur_data(), matches(ratiofile[1])) %>% unlist(),
+                               select(cur_data(), matches(ratiofile[2])) %>% unlist()
+                             )$p.value
+                           },
+                           error = function(e) 1  # Return 1 if an error occurs
+                         )) %>% 
+                         ungroup() %>%
+                         mutate(adj_p_value = p.adjust(p_value, method = "BH")) %>% 
+                         full_join(outlist[[1]],.,by="gene"))
       
       
     }
